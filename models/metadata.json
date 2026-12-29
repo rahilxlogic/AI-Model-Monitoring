@@ -1,0 +1,14 @@
+{
+  "trained_at": "2026-12-18T10:46:39.849081+00:00",
+  "sklearn_version": "1.10.0",
+  "test_accuracy": 0.9667,
+  "cv_accuracy_mean": 0.9667,
+  "cv_accuracy_std": 0.0312,
+  "best_params": {
+    "max_depth": null,
+    "min_samples_leaf": 1,
+    "min_samples_split": 5,
+    "n_estimators": 200
+  },
+  "random_state": 42
+}
