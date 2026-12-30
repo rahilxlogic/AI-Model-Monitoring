@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 from app.ml.predictor import make_prediction
 from app.database.db import get_connection, record_request
+from app.monitoring.error_monitor import get_error_monitoring_summary
 
 import time
 import json
@@ -123,3 +124,10 @@ def predict():
         return jsonify({
             "error": "Prediction failed."
         }), 500
+            
+@main.route("/monitoring/errors", methods=["GET"])
+def error_monitoring():
+
+    summary = get_error_monitoring_summary()
+
+    return jsonify(summary), 200
