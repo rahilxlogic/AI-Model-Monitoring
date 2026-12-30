@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 from app.ml.predictor import make_prediction
-from app.database.db import get_connection
+from app.database.db import get_connection, record_request
+
 import time
 import json
 import math
@@ -10,6 +11,7 @@ main = Blueprint("main", __name__)
 
 @main.route("/")
 def home():
+
     return jsonify({
         "message": "AI Model Monitoring and Incident Response System",
         "status": "Running"
@@ -18,6 +20,7 @@ def home():
 
 @main.route("/health")
 def health():
+
     return jsonify({
         "status": "Healthy",
         "application": "AI Model Monitoring System"
@@ -27,20 +30,23 @@ def health():
 @main.route("/predict", methods=["POST"])
 def predict():
 
+    start_time = time.perf_counter()
+
+    data = request.get_json(silent=True)
+
+    features = data.get("features") if isinstance(data, dict) else None
+
+    input_data = json.dumps(data) if data is not None else None
+
     try:
-        data = request.get_json(silent=True)
 
         if not isinstance(data, dict):
-            return jsonify({
-                "error": "Request must contain valid JSON."
-            }), 400
 
-        features = data.get("features")
+            raise ValueError("Request must contain valid JSON.")
 
         if not isinstance(features, list) or len(features) != 4:
-            return jsonify({
-                "error": "Exactly four features are required."
-            }), 400
+
+            raise ValueError("Exactly four features are required.")
 
         if any(
             isinstance(value, bool)
@@ -48,16 +54,14 @@ def predict():
             or not math.isfinite(value)
             for value in features
         ):
-            return jsonify({
-                "error": "All features must be finite numbers."
-            }), 400
 
-        start_time = time.perf_counter()
+            raise ValueError("All features must be finite numbers.")
 
         prediction = make_prediction(features)
 
         latency = (time.perf_counter() - start_time) * 1000
 
+        # Save successful prediction
         connection = get_connection()
 
         connection.execute("""
@@ -74,15 +78,48 @@ def predict():
         connection.commit()
         connection.close()
 
+        # Record successful API request
+        record_request(
+            json.dumps(features),
+            prediction,
+            latency,
+            "Success"
+        )
+
         return jsonify({
             "prediction": prediction,
             "latency_ms": round(latency, 3),
             "status": "Success"
         }), 200
 
-    except Exception as error:
+    except ValueError as error:
+
+        latency = (time.perf_counter() - start_time) * 1000
+
+        record_request(
+            input_data,
+            None,
+            latency,
+            "Failure",
+            str(error)
+        )
 
         return jsonify({
-            "error": "Prediction failed.",
-            "details": str(error)
+            "error": str(error)
+        }), 400
+
+    except Exception:
+
+        latency = (time.perf_counter() - start_time) * 1000
+
+        record_request(
+            input_data,
+            None,
+            latency,
+            "Failure",
+            "Internal server error."
+        )
+
+        return jsonify({
+            "error": "Prediction failed."
         }), 500

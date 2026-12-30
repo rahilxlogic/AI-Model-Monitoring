@@ -5,11 +5,8 @@ DATABASE_PATH = Path(__file__).resolve().parents[2] / "monitoring.db"
 
 
 def get_connection():
-
     connection = sqlite3.connect(DATABASE_PATH)
-
     connection.row_factory = sqlite3.Row
-
     return connection
 
 
@@ -19,6 +16,7 @@ def initialize_database():
 
     cursor = connection.cursor()
 
+    # Successful prediction records
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS predictions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -30,7 +28,46 @@ def initialize_database():
         )
     """)
 
+    # Records for all API requests
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS request_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            input_data TEXT,
+            prediction TEXT,
+            latency REAL,
+            status TEXT NOT NULL,
+            error_message TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     connection.commit()
     connection.close()
 
     print("Database initialized successfully!")
+
+
+def record_request(
+    input_data,
+    prediction,
+    latency,
+    status,
+    error_message=None
+):
+
+    connection = get_connection()
+
+    connection.execute("""
+        INSERT INTO request_logs
+        (input_data, prediction, latency, status, error_message)
+        VALUES (?, ?, ?, ?, ?)
+    """, (
+        input_data,
+        prediction,
+        latency,
+        status,
+        error_message
+    ))
+
+    connection.commit()
+    connection.close()
