@@ -50,3 +50,44 @@ def classify_error_rate(
 
     else:
         return "Critical"
+        
+from app.database.db import get_connection
+
+
+def get_error_monitoring_summary():
+
+    connection = get_connection()
+
+    result = connection.execute("""
+        SELECT
+            COUNT(*) AS total_requests,
+            SUM(
+                CASE
+                    WHEN status = 'Failure' THEN 1
+                    ELSE 0
+                END
+            ) AS failed_requests
+        FROM request_logs
+    """).fetchone()
+
+    connection.close()
+
+    total_requests = result["total_requests"]
+    failed_requests = result["failed_requests"] or 0
+
+    successful_requests = total_requests - failed_requests
+
+    error_rate = calculate_error_rate(
+        total_requests,
+        failed_requests
+    )
+
+    status = classify_error_rate(error_rate)
+
+    return {
+        "total_requests": total_requests,
+        "failed_requests": failed_requests,
+        "successful_requests": successful_requests,
+        "error_rate": error_rate,
+        "status": status
+    }
