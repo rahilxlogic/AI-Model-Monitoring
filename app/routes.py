@@ -3,6 +3,7 @@ from app.ml.predictor import make_prediction
 from app.database.db import get_connection, record_request
 from app.monitoring.error_monitor import get_error_monitoring_summary
 from app.monitoring.latency import get_latency_monitoring_summary
+from app.monitoring.drift import detect_data_drift
 
 import time
 import json
@@ -137,3 +138,40 @@ def error_monitoring():
 def latency_monitoring():
     summary = get_latency_monitoring_summary()
     return jsonify(summary), 200
+
+@main.route("/monitoring/drift", methods=["GET"])
+def data_drift_monitoring():
+
+    from app.database.db import get_connection
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            SELECT input_data
+            FROM predictions
+            ORDER BY created_at DESC
+        """)
+
+        records = cursor.fetchall()
+
+        if not records:
+            return jsonify({
+                "error": "No prediction data available for drift detection."
+            }), 400
+
+        import json
+
+        current_data = [
+            json.loads(record["input_data"])
+            for record in records
+        ]
+
+        result = detect_data_drift(current_data)
+
+        return jsonify(result), 200
+
+    finally:
+        connection.close()
