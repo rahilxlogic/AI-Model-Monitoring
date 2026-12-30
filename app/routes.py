@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify, request
 from app.ml.predictor import make_prediction
 from app.database.db import get_connection, record_request
 from app.monitoring.error_monitor import get_error_monitoring_summary
+from app.monitoring.latency import get_latency_monitoring_summary
 
 import time
 import json
@@ -130,4 +131,9 @@ def error_monitoring():
 
     summary = get_error_monitoring_summary()
 
+    return jsonify(summary), 200
+
+@main.route("/monitoring/latency", methods=["GET"])
+def latency_monitoring():
+    summary = get_latency_monitoring_summary()
     return jsonify(summary), 200

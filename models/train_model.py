@@ -50,4 +50,12 @@ joblib.dump(
     "models/iris_model.pkl"
 )
 
+# Save original training data for drift detection
+joblib.dump(
+    X_train,
+    "models/reference_data.pkl"
+)
+
+print("Reference dataset saved successfully!")
+
 print("\nModel saved successfully!")
