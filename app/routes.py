@@ -5,6 +5,12 @@ from app.monitoring.error_monitor import get_error_monitoring_summary
 from app.monitoring.latency import get_latency_monitoring_summary
 from app.monitoring.drift import detect_data_drift
 from app.monitoring.alerts import generate_alerts
+from app.incidents.incident_manager import (
+    get_all_incidents,
+    get_incident_by_id,
+    update_incident_status,
+    assign_incident
+)
 
 import time
 import json
@@ -240,3 +246,88 @@ def monitoring_alerts():
         "total_alerts": len(alerts),
         "alerts": alerts
     }), 200
+
+# ==========================================
+# INCIDENT MANAGEMENT API
+# ==========================================
+
+@main.route("/incidents", methods=["GET"])
+def view_all_incidents():
+
+    incidents = get_all_incidents()
+
+    return jsonify({
+        "total_incidents": len(incidents),
+        "incidents": incidents
+    }), 200
+
+
+@main.route("/incidents/<int:incident_id>", methods=["GET"])
+def view_incident(incident_id):
+
+    incident = get_incident_by_id(incident_id)
+
+    if incident is None:
+        return jsonify({
+            "error": "Incident not found."
+        }), 404
+
+    return jsonify(incident), 200
+
+
+@main.route("/incidents/<int:incident_id>/status", methods=["PUT"])
+def change_incident_status(incident_id):
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "error": "Valid JSON request body is required."
+        }), 400
+
+    status = data.get("status")
+
+    try:
+        result = update_incident_status(
+            incident_id,
+            status
+        )
+
+        if not result["updated"]:
+            return jsonify(result), 404
+
+        return jsonify(result), 200
+
+    except ValueError as error:
+        return jsonify({
+            "error": str(error)
+        }), 400
+
+
+@main.route("/incidents/<int:incident_id>/assign", methods=["PUT"])
+def assign_incident_api(incident_id):
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "error": "Valid JSON request body is required."
+        }), 400
+
+    assigned_to = data.get("assigned_to")
+
+    try:
+        result = assign_incident(
+            incident_id,
+            assigned_to
+        )
+
+        if not result["updated"]:
+            return jsonify(result), 404
+
+        return jsonify(result), 200
+
+    except ValueError as error:
+        return jsonify({
+            "error": str(error)
+        }), 400
