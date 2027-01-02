@@ -2,15 +2,7 @@ from datetime import datetime
 from app.database.db import get_connection
 
 
-def create_incident(
-    title,
-    description,
-    severity,
-    source
-):
-    """
-    Create a new incident in the database.
-    """
+def create_incident(title, description, severity, source):
 
     if not title or not description or not source:
         raise ValueError("Incident details cannot be empty.")
@@ -40,15 +32,10 @@ def create_incident(
                 "incident_id": existing_incident["id"]
             }
 
-        # Create new incident
         cursor.execute("""
             INSERT INTO incidents (
-                title,
-                description,
-                severity,
-                source,
-                status,
-                created_at
+                title, description, severity, source,
+                status, created_at
             )
             VALUES (?, ?, ?, ?, ?, ?)
         """, (
@@ -61,7 +48,6 @@ def create_incident(
         ))
 
         incident_id = cursor.lastrowid
-
         connection.commit()
 
         return {
@@ -75,9 +61,6 @@ def create_incident(
 
 
 def get_all_incidents():
-    """
-    Retrieve all incidents from the database.
-    """
 
     connection = get_connection()
 
@@ -92,6 +75,103 @@ def get_all_incidents():
         incidents = cursor.fetchall()
 
         return [dict(incident) for incident in incidents]
+
+    finally:
+        connection.close()
+
+
+def get_incident_by_id(incident_id):
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            SELECT * FROM incidents WHERE id = ?
+        """, (incident_id,))
+
+        incident = cursor.fetchone()
+
+        return dict(incident) if incident else None
+
+    finally:
+        connection.close()
+
+
+def update_incident_status(incident_id, status):
+
+    allowed_statuses = ["Open", "In Progress", "Resolved"]
+
+    if status not in allowed_statuses:
+        raise ValueError("Invalid incident status.")
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            UPDATE incidents
+            SET status = ?, updated_at = ?
+            WHERE id = ?
+        """, (
+            status,
+            datetime.now().isoformat(),
+            incident_id
+        ))
+
+        connection.commit()
+
+        if cursor.rowcount == 0:
+            return {
+                "updated": False,
+                "message": "Incident not found."
+            }
+
+        return {
+            "updated": True,
+            "message": "Incident status updated successfully.",
+            "incident": get_incident_by_id(incident_id)
+        }
+
+    finally:
+        connection.close()
+
+
+def assign_incident(incident_id, assigned_to):
+
+    if not isinstance(assigned_to, str) or not assigned_to.strip():
+        raise ValueError("Assignee name cannot be empty.")
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            UPDATE incidents
+            SET assigned_to = ?, updated_at = ?
+            WHERE id = ?
+        """, (
+            assigned_to.strip(),
+            datetime.now().isoformat(),
+            incident_id
+        ))
+
+        connection.commit()
+
+        if cursor.rowcount == 0:
+            return {
+                "updated": False,
+                "message": "Incident not found."
+            }
+
+        return {
+            "updated": True,
+            "message": "Incident assigned successfully.",
+            "incident": get_incident_by_id(incident_id)
+        }
 
     finally:
         connection.close()
