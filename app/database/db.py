@@ -72,7 +72,19 @@ def initialize_database():
             ALTER TABLE incidents
             ADD COLUMN updated_at TEXT
         """)
-
+            # Audit logs for incident tracking
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            incident_id INTEGER NOT NULL,
+            action TEXT NOT NULL,
+            old_value TEXT,
+            new_value TEXT,
+            performed_by TEXT NOT NULL DEFAULT 'System',
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (incident_id) REFERENCES incidents(id)
+        )
+    """)
     connection.commit()
     connection.close()
 

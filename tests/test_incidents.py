@@ -1,7 +1,10 @@
 from app.database.db import get_connection
 from app.incidents.incident_manager import (
     create_incident,
-    get_all_incidents
+    get_all_incidents,
+    get_incident_by_id,
+    update_incident_status,
+    assign_incident
 )
 
 
@@ -77,3 +80,86 @@ def test_get_all_incidents():
     incidents = get_all_incidents()
 
     assert isinstance(incidents, list)
+
+def test_get_incident_by_id():
+
+    result = create_incident(
+        "Test Incident Retrieval",
+        "Testing individual incident retrieval.",
+        "Critical",
+        "Test Retrieval"
+    )
+
+    incident = get_incident_by_id(result["incident_id"])
+
+    assert incident is not None
+    assert incident["title"] == "Test Incident Retrieval"
+
+
+def test_update_incident_status():
+
+    result = create_incident(
+        "Test Status Update",
+        "Testing status updates.",
+        "Warning",
+        "Test Status"
+    )
+
+    incident_id = result["incident_id"]
+
+    updated = update_incident_status(
+        incident_id,
+        "In Progress"
+    )
+
+    assert updated["updated"] is True
+    assert updated["incident"]["status"] == "In Progress"
+
+
+def test_invalid_incident_status():
+
+    try:
+        update_incident_status(11, "Invalid Status")
+        assert False, "Expected ValueError"
+    except ValueError:
+        assert True
+
+
+def test_assign_incident():
+
+    result = create_incident(
+        "Test Incident Assignment",
+        "Testing incident assignment.",
+        "Critical",
+        "Test Assignment"
+    )
+
+    incident_id = result["incident_id"]
+
+    updated = assign_incident(
+        incident_id,
+        "Project Administrator"
+    )
+
+    assert updated["updated"] is True
+    assert updated["incident"]["assigned_to"] == "Project Administrator"
+
+
+def test_invalid_assignee():
+
+    try:
+        assign_incident(11, "")
+        assert False, "Expected ValueError"
+    except ValueError:
+        assert True
+
+
+def test_update_nonexistent_incident():
+
+    result = update_incident_status(
+        -1,
+        "Resolved"
+    )
+
+    assert result["updated"] is False
+    assert result["message"] == "Incident not found."
