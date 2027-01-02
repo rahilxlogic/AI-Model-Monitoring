@@ -4,6 +4,7 @@ from app.database.db import get_connection, record_request
 from app.monitoring.error_monitor import get_error_monitoring_summary
 from app.monitoring.latency import get_latency_monitoring_summary
 from app.monitoring.drift import detect_data_drift
+from app.monitoring.alerts import generate_alerts
 
 import time
 import json
@@ -175,3 +176,67 @@ def data_drift_monitoring():
 
     finally:
         connection.close()
+
+@main.route("/monitoring/alerts", methods=["GET"])
+def monitoring_alerts():
+
+    # 1. Get latency monitoring results
+    latency_summary = get_latency_monitoring_summary()
+
+    # 2. Get error monitoring results
+    error_summary = get_error_monitoring_summary()
+
+    # 3. Get prediction data for drift detection
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            SELECT input_data
+            FROM predictions
+            ORDER BY created_at DESC
+        """)
+
+        records = cursor.fetchall()
+
+        if records:
+
+            current_data = [
+                json.loads(record["input_data"])
+                for record in records
+            ]
+
+            drift_summary = detect_data_drift(current_data)
+
+        else:
+
+            drift_summary = {
+                "overall_psi": None,
+                "status": "Insufficient Data",
+                "current_samples": 0,
+                "minimum_samples_required": 30,
+                "message": "No prediction data available."
+            }
+
+    finally:
+        connection.close()
+
+    # 4. Generate alerts and incidents
+    alerts = generate_alerts(
+        latency_summary,
+        error_summary,
+        drift_summary
+    )
+
+    # 5. Return complete monitoring results
+    return jsonify({
+        "message": "Monitoring alerts checked successfully.",
+        "monitoring": {
+            "latency": latency_summary,
+            "errors": error_summary,
+            "drift": drift_summary
+        },
+        "total_alerts": len(alerts),
+        "alerts": alerts
+    }), 200

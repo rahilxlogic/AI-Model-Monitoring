@@ -13,7 +13,6 @@ def get_connection():
 def initialize_database():
 
     connection = get_connection()
-
     cursor = connection.cursor()
 
     # Successful prediction records
@@ -50,9 +49,29 @@ def initialize_database():
             severity TEXT NOT NULL,
             source TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'Open',
-            created_at TEXT NOT NULL
+            assigned_to TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT
         )
     """)
+
+    # Safely upgrade an existing incidents table
+    cursor.execute("PRAGMA table_info(incidents)")
+    existing_columns = [
+        column["name"] for column in cursor.fetchall()
+    ]
+
+    if "assigned_to" not in existing_columns:
+        cursor.execute("""
+            ALTER TABLE incidents
+            ADD COLUMN assigned_to TEXT
+        """)
+
+    if "updated_at" not in existing_columns:
+        cursor.execute("""
+            ALTER TABLE incidents
+            ADD COLUMN updated_at TEXT
+        """)
 
     connection.commit()
     connection.close()
@@ -70,17 +89,20 @@ def record_request(
 
     connection = get_connection()
 
-    connection.execute("""
-        INSERT INTO request_logs
-        (input_data, prediction, latency, status, error_message)
-        VALUES (?, ?, ?, ?, ?)
-    """, (
-        input_data,
-        prediction,
-        latency,
-        status,
-        error_message
-    ))
+    try:
+        connection.execute("""
+            INSERT INTO request_logs
+            (input_data, prediction, latency, status, error_message)
+            VALUES (?, ?, ?, ?, ?)
+        """, (
+            input_data,
+            prediction,
+            latency,
+            status,
+            error_message
+        ))
 
-    connection.commit()
-    connection.close()
+        connection.commit()
+
+    finally:
+        connection.close()
